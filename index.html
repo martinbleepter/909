@@ -12,41 +12,113 @@
             --white: #FFFFFF;
             --yellow: #FAFF81;
             --dark: #161032;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; outline: none; border: none; }
-        body { background-color: var(--dark); color: var(--white); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 20px; overflow-x: hidden; }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; outline: none; border: none; -webkit-tap-highlight-color: transparent; }
         
-        /* Ambient glass glows */
-        body::before, body::after { content: ''; position: absolute; width: 300px; height: 300px; border-radius: 50%; filter: blur(100px); z-index: -1; }
-        body::before { background: var(--yellow); top: -100px; left: -100px; opacity: 0.2; }
+        body {
+            background-color: var(--dark); color: var(--white); min-height: 100vh;
+            display: flex; flex-direction: column; align-items: center; padding: 24px 16px;
+            overflow-x: hidden;
+        }
+
+        /* Ambient background */
+        body::before, body::after {
+            content: ''; position: absolute; width: 300px; height: 300px;
+            border-radius: 50%; filter: blur(100px); z-index: -1;
+        }
+        body::before { background: var(--yellow); top: -100px; left: -100px; opacity: 0.15; }
         body::after { background: var(--white); bottom: -100px; right: -100px; opacity: 0.1; }
 
-        .logo { font-family: 'Chewy', cursive; font-size: 5rem; color: var(--yellow); margin-bottom: 20px; line-height: 1; letter-spacing: 2px; }
-        .glass-card { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-radius: 35px; padding: 25px; width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 15px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3); }
+        .logo { font-family: 'Chewy', cursive; font-size: 5rem; color: var(--yellow); margin-bottom: 24px; line-height: 1; letter-spacing: 2px; }
         
-        textarea { background: rgba(255, 255, 255, 0.1); color: var(--white); border-radius: 20px; padding: 15px; height: 100px; resize: none; font-size: 1rem; }
-        textarea::placeholder { color: rgba(255, 255, 255, 0.6); }
-        
-        .specs-tab { display: flex; gap: 10px; }
-        select { flex: 1; background: rgba(255, 255, 255, 0.1); color: var(--white); padding: 12px; border-radius: 15px; font-size: 0.85rem; appearance: none; cursor: pointer; text-align: center; }
+        .glass-card {
+            background: var(--glass-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            border-radius: 35px; padding: 24px; width: 100%; max-width: 420px;
+            display: flex; flex-direction: column; gap: 16px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3); border: 1px solid var(--glass-border);
+        }
+
+        textarea {
+            background: rgba(255, 255, 255, 0.05); color: var(--white); border-radius: 20px;
+            padding: 16px; height: 110px; resize: none; font-size: 1rem; border: 1px solid transparent; transition: 0.3s;
+        }
+        textarea:focus { border-color: rgba(250, 255, 129, 0.5); }
+        textarea::placeholder { color: rgba(255, 255, 255, 0.4); }
+
+        .specs-tab { display: flex; gap: 12px; }
+        select {
+            flex: 1; background: rgba(255, 255, 255, 0.05); color: var(--white); padding: 14px;
+            border-radius: 16px; font-size: 0.85rem; appearance: none; cursor: pointer; text-align: center;
+        }
         select option { background: var(--dark); color: var(--white); }
 
-        .generate-btn { background: var(--yellow); color: var(--dark); padding: 16px; border-radius: 20px; font-size: 1.1rem; font-weight: 700; cursor: pointer; transition: transform 0.2s; text-align: center; }
+        /* Upload Section */
+        .upload-row { display: flex; gap: 12px; align-items: center; }
+        .upload-btn {
+            flex: 1; background: rgba(255, 255, 255, 0.05); color: var(--yellow); padding: 14px;
+            border-radius: 16px; font-size: 0.9rem; font-weight: 600; text-align: center; cursor: pointer; transition: 0.2s;
+        }
+        .upload-btn:active { transform: scale(0.98); }
+        
+        #preview-container {
+            display: none; position: relative; width: 50px; height: 50px; border-radius: 12px; overflow: hidden; flex-shrink: 0;
+        }
+        #image-preview { width: 100%; height: 100%; object-fit: cover; }
+        #remove-image {
+            position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,0.6); color: white;
+            width: 20px; height: 20px; border-radius: 50%; font-size: 12px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .generate-btn {
+            background: var(--yellow); color: var(--dark); padding: 18px; border-radius: 20px;
+            font-size: 1.1rem; font-weight: 700; cursor: pointer; transition: transform 0.2s; text-align: center; margin-top: 8px;
+        }
         .generate-btn:active { transform: scale(0.96); }
 
         /* Blob Animation */
-        #loader-container { display: none; margin-top: 30px; height: 80px; align-items: center; justify-content: center; }
-        .blob { width: 60px; height: 60px; background: var(--yellow); animation: blobMorph 3s infinite ease-in-out; box-shadow: 0 0 20px var(--yellow); }
+        #loader-container { display: none; margin-top: 32px; height: 80px; align-items: center; justify-content: center; }
+        .blob { width: 60px; height: 60px; background: var(--yellow); animation: blobMorph 3s infinite ease-in-out; box-shadow: 0 0 24px var(--yellow); }
         @keyframes blobMorph {
             0% { border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; transform: rotate(0deg) scale(1); }
             50% { border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%; transform: rotate(180deg) scale(1.1); }
             100% { border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; transform: rotate(360deg) scale(1); }
         }
 
-        /* Result Card */
-        #result-card { display: none; margin-top: 30px; width: 100%; max-width: 360px; border-radius: 35px; background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(16px); padding: 12px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3); flex-direction: column; gap: 15px; }
-        #result-img { width: 100%; display: block; border-radius: 25px; object-fit: cover; }
-        .download-btn { background: var(--white); color: var(--dark); padding: 12px; border-radius: 15px; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none; font-size: 0.9rem; }
+        /* Result Card & Zoom/Pan */
+        #result-card {
+            display: none; margin-top: 32px; width: 100%; max-width: 420px;
+            border-radius: 35px; background: var(--glass-bg); backdrop-filter: blur(16px);
+            padding: 16px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3); flex-direction: column; gap: 16px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .image-viewport {
+            width: 100%; height: 350px; border-radius: 25px; overflow: hidden;
+            position: relative; background: rgba(0,0,0,0.2); cursor: grab; touch-action: none;
+        }
+        .image-viewport:active { cursor: grabbing; }
+        
+        #result-img {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            object-fit: contain; transform-origin: 0 0; will-change: transform;
+        }
+
+        .download-row { display: flex; gap: 10px; }
+        #filename-input {
+            flex: 1; background: rgba(255, 255, 255, 0.05); color: var(--white);
+            padding: 12px 16px; border-radius: 15px; font-size: 0.9rem; border: 1px solid transparent;
+        }
+        #filename-input:focus { border-color: rgba(250, 255, 129, 0.5); }
+        
+        .download-btn {
+            background: var(--white); color: var(--dark); padding: 12px 20px; border-radius: 15px;
+            font-weight: 600; cursor: pointer; text-align: center; text-decoration: none; font-size: 0.9rem;
+            display: flex; align-items: center; justify-content: center;
+        }
     </style>
 </head>
 <body>
@@ -54,12 +126,13 @@
 
     <div class="glass-card">
         <textarea id="prompt" placeholder="Describe what you want to see..."></textarea>
+        
         <div class="specs-tab">
             <select id="model">
                 <option value="flux">FLUX</option>
+                <option value="kontext">Kontext (Edit)</option>
                 <option value="flux-realism">FLUX Realism</option>
                 <option value="flux-anime">FLUX Anime</option>
-                <option value="turbo">Turbo (Fast)</option>
             </select>
             <select id="size">
                 <option value="1024x1024">Square (1:1)</option>
@@ -67,6 +140,18 @@
                 <option value="1024x768">Landscape (4:3)</option>
             </select>
         </div>
+
+        <div class="upload-row">
+            <input type="file" id="image-upload" accept="image/*" capture="environment" style="display: none;">
+            <button class="upload-btn" onclick="document.getElementById('image-upload').click()">
+                + Upload / Camera
+            </button>
+            <div id="preview-container">
+                <img id="image-preview" src="" alt="Preview">
+                <div id="remove-image" onclick="removeImage()">×</div>
+            </div>
+        </div>
+
         <button class="generate-btn" onclick="generateImage()">Generate</button>
     </div>
 
@@ -75,11 +160,47 @@
     </div>
 
     <div id="result-card">
-        <img id="result-img" src="" alt="Generated Result">
-        <a id="download-btn" class="download-btn" download="909-art.jpg">Download Image</a>
+        <div class="image-viewport" id="viewport">
+            <img id="result-img" src="" alt="Generated Result">
+        </div>
+        <div class="download-row">
+            <input type="text" id="filename-input" value="909-art" placeholder="Filename">
+            <a id="download-btn" class="download-btn" download="909-art.jpg">Download</a>
+        </div>
     </div>
 
     <script>
+        let referenceImageBase64 = null;
+
+        // Handle Image Upload/Preview
+        document.getElementById('image-upload').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                referenceImageBase64 = event.target.result;
+                document.getElementById('image-preview').src = referenceImageBase64;
+                document.getElementById('preview-container').style.display = 'block';
+                // Auto-switch to kontext model for editing
+                document.getElementById('model').value = 'kontext'; 
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function removeImage() {
+            referenceImageBase64 = null;
+            document.getElementById('image-upload').value = '';
+            document.getElementById('preview-container').style.display = 'none';
+        }
+
+        // Handle Renaming
+        document.getElementById('filename-input').addEventListener('input', function(e) {
+            const newName = e.target.value.trim() || '909-art';
+            document.getElementById('download-btn').download = `${newName}.jpg`;
+        });
+
+        // Generate Image
         async function generateImage() {
             const prompt = document.getElementById('prompt').value;
             const model = document.getElementById('model').value;
@@ -89,34 +210,44 @@
 
             document.getElementById('loader-container').style.display = 'flex';
             document.getElementById('result-card').style.display = 'none';
+            
+            // Reset zoom/pan
+            scale = 1; tx = 0; ty = 0;
+            applyTransform();
 
             try {
-                // Call our Vercel backend instead of Pollinations directly
+                const payload = {
+                    prompt: prompt,
+                    width: size[0],
+                    height: size[1],
+                    model: model
+                };
+                
+                if (referenceImageBase64) {
+                    payload.image = referenceImageBase64;
+                }
+
                 const response = await fetch('/api/generate', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        prompt: prompt,
-                        width: size[0],
-                        height: size[1],
-                        model: model
-                    })
+                    body: JSON.stringify(payload)
                 });
 
                 if (!response.ok) {
-                    const errData = await response.json();
-                    throw new Error(errData.error || 'Generation failed');
+                    const contentType = response.headers.get("content-type");
+                    if (contentType && contentType.includes("application/json")) {
+                        const errData = await response.json();
+                        throw new Error(errData.error || 'Generation failed');
+                    } else {
+                        throw new Error(`Server Error: ${response.status}`);
+                    }
                 }
                 
-                // Handle the image blob
                 const blob = await response.blob();
                 const objectUrl = URL.createObjectURL(blob);
                 
                 document.getElementById('result-img').src = objectUrl;
-                
-                const downloadBtn = document.getElementById('download-btn');
-                downloadBtn.href = objectUrl;
-                downloadBtn.download = `909-${model}-${Date.now()}.jpg`;
+                document.getElementById('download-btn').href = objectUrl;
 
                 document.getElementById('loader-container').style.display = 'none';
                 document.getElementById('result-card').style.display = 'flex';
@@ -125,6 +256,69 @@
                 document.getElementById('loader-container').style.display = 'none';
             }
         }
+
+        // --- Zoom and Pan Logic ---
+        const viewport = document.getElementById('viewport');
+        const img = document.getElementById('result-img');
+        let scale = 1, tx = 0, ty = 0;
+        let isDragging = false, startX, startY;
+
+        function applyTransform() {
+            img.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+        }
+
+        viewport.addEventListener('pointerdown', (e) => {
+            isDragging = true;
+            startX = e.clientX - tx;
+            startY = e.clientY - ty;
+        });
+
+        viewport.addEventListener('pointermove', (e) => {
+            if (!isDragging) return;
+            tx = e.clientX - startX;
+            ty = e.clientY - startY;
+            applyTransform();
+        });
+
+        viewport.addEventListener('pointerup', () => isDragging = false);
+        viewport.addEventListener('pointercancel', () => isDragging = false);
+
+        // Zoom with Mouse Wheel
+        viewport.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const zoomIntensity = 0.1;
+            const delta = e.deltaY > 0 ? -zoomIntensity : zoomIntensity;
+            scale = Math.min(Math.max(0.5, scale + delta), 5); // Limit zoom 0.5x to 5x
+            applyTransform();
+        }, { passive: false });
+
+        // Pinch to Zoom (Mobile)
+        let initialDistance = 0;
+        viewport.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 2) {
+                initialDistance = Math.hypot(
+                    e.touches[0].pageX - e.touches[1].pageX,
+                    e.touches[0].pageY - e.touches[1].pageY
+                );
+            }
+        });
+
+        viewport.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 2) {
+                e.preventDefault();
+                const currentDistance = Math.hypot(
+                    e.touches[0].pageX - e.touches[1].pageX,
+                    e.touches[0].pageY - e.touches[1].pageY
+                );
+                if (initialDistance) {
+                    scale = Math.min(Math.max(0.5, scale * (currentDistance / initialDistance)), 5);
+                    applyTransform();
+                    initialDistance = currentDistance;
+                }
+            }
+        }, { passive: false });
+
+        viewport.addEventListener('touchend', () => initialDistance = 0);
     </script>
 </body>
 </html>
