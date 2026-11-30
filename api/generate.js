@@ -11,21 +11,24 @@ export default async function handler(req, res) {
 
     if (!prompt) return res.status(400).json({ error: 'Prompt is required' });
 
-    // Build the base URL
-    const url = new URL(`https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}`);
-    url.searchParams.append('width', width || 1024);
-    url.searchParams.append('height', height || 1024);
-    url.searchParams.append('model', model || 'flux');
-    url.searchParams.append('nologo', 'true');
-    url.searchParams.append('private', 'true');
+    const params = new URLSearchParams({
+        width: width || 1024,
+        height: height || 1024,
+        // If an image is provided, force the 'kontext' model for editing
+        model: image ? 'kontext' : (model || 'flux'),
+        nologo: 'true',
+        private: 'true'
+    });
 
-    // If an image is uploaded, append it to the URL (Pollinations accepts Base64 data URIs)
+    // If there's a reference image, add it to the request
     if (image) {
-        url.searchParams.append('image', image);
+        params.append('image', image);
     }
 
+    const url = `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?${params.toString()}`;
+
     try {
-        const response = await fetch(url.toString(), {
+        const response = await fetch(url, {
             headers: { 'Authorization': `Bearer ${apiKey}` }
         });
 
