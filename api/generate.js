@@ -1,39 +1,49 @@
+export const maxDuration = 60;
+export const config = { runtime: 'nodejs' };
+
 export default async function handler(req, res) {
-    // 1. Only allow POST requests
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Method not allowed' });
     }
 
     const { prompt, width, height, model } = req.body;
-    
-    // 2. Read the secret key from Vercel Environment Variables
     const apiKey = process.env.POLLINATIONS_API_KEY;
 
-    if (!prompt) {
-        return res.status(400).json({ error: 'Prompt is required' });
-    }
+    if (!prompt) return res.status(400).json({ error: 'Prompt is required' });
 
-    // 3. Construct the secure URL
-    const seed = Math.floor(Math.random() * 1000000);
-    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true&private=true&enhance=true&model=${model}&seed=${seed}&token=${apiKey}`;
+    // 1. Build the request using the NEW gen.pollinations.ai gateway
+    const params = new URLSearchParams({
+        width: width || 1024,
+        height: height || 1024,
+        model: model || 'flux',
+        nologo: 'true',
+        private: 'true'
+    });
+
+    const url = `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?${params.toString()}`;
 
     try {
-        // 4. Fetch the image from Pollinations
-        const response = await fetch(url);
-        
+        // 2. Fetch with the secret key in the Authorization header
+        const response = await fetch(url, {
+            headers: {
+                'Authorization': `Bearer ${apiKey}`
+            }
+        });
+
         if (!response.ok) {
-            throw new Error(`Pollinations API error: ${response.status}`);
+            const errText = await response.text();
+            throw new Error(`Pollinations error ${response.status}: ${errText}`);
         }
 
-        // 5. Send the image binary back to your frontend
+        // 3. Stream the binary image back to the frontend
         res.setHeader('Content-Type', response.headers.get('content-type') || 'image/jpeg');
-        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Cache-Control', 'no-cache');
         
         const arrayBuffer = await response.arrayBuffer();
         res.status(200).send(Buffer.from(arrayBuffer));
 
     } catch (error) {
-        console.error(error);
+        console.error("Backend Error:", error.message);
         res.status(500).json({ error: 'Failed to generate image' });
     }
 }
