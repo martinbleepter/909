@@ -6,28 +6,27 @@ export default async function handler(req, res) {
         return res.status(405).json({ error: 'Method not allowed' });
     }
 
-    const { prompt, width, height, model } = req.body;
+    const { prompt, width, height, model, image } = req.body;
     const apiKey = process.env.POLLINATIONS_API_KEY;
 
     if (!prompt) return res.status(400).json({ error: 'Prompt is required' });
 
-    // 1. Build the request using the NEW gen.pollinations.ai gateway
-    const params = new URLSearchParams({
-        width: width || 1024,
-        height: height || 1024,
-        model: model || 'flux',
-        nologo: 'true',
-        private: 'true'
-    });
+    // Build the base URL
+    const url = new URL(`https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}`);
+    url.searchParams.append('width', width || 1024);
+    url.searchParams.append('height', height || 1024);
+    url.searchParams.append('model', model || 'flux');
+    url.searchParams.append('nologo', 'true');
+    url.searchParams.append('private', 'true');
 
-    const url = `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?${params.toString()}`;
+    // If an image is uploaded, append it to the URL (Pollinations accepts Base64 data URIs)
+    if (image) {
+        url.searchParams.append('image', image);
+    }
 
     try {
-        // 2. Fetch with the secret key in the Authorization header
-        const response = await fetch(url, {
-            headers: {
-                'Authorization': `Bearer ${apiKey}`
-            }
+        const response = await fetch(url.toString(), {
+            headers: { 'Authorization': `Bearer ${apiKey}` }
         });
 
         if (!response.ok) {
@@ -35,7 +34,6 @@ export default async function handler(req, res) {
             throw new Error(`Pollinations error ${response.status}: ${errText}`);
         }
 
-        // 3. Stream the binary image back to the frontend
         res.setHeader('Content-Type', response.headers.get('content-type') || 'image/jpeg');
         res.setHeader('Cache-Control', 'no-cache');
         
