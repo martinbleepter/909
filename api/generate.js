@@ -11,7 +11,7 @@ export default async function handler(req, res) {
         return res.status(405).json({ error: 'Method not allowed' });
     }
 
-    const { action, prompt, image, mask, width, height } = req.body;
+    const { action, prompt, image, mask } = req.body;
 
     try {
         const headers = {
@@ -19,46 +19,38 @@ export default async function handler(req, res) {
             'Authorization': `Bearer ${BEDROCK_API_KEY}`
         };
 
-        // --- IMAGE GENERATION & EDITING (Stability AI) ---
+        // --- IMAGE GENERATION & EDITING ---
         if (action === 'image' || action === 'edit' || action === 'inpaint') {
             
-            let modelId, requestBody;
+            let modelId;
+            let requestBody;
 
             if (action === 'inpaint' && image && mask) {
-                // Inpainting with mask (Stability AI Image Services)
-                // Note: The exact model for inpainting may be a different Stability service.
-                // This uses Stable Image Core as a placeholder for the editing workflow.
-                modelId = 'stability.stable-image-core-v1:1'; 
+                // Uses the exact "Stable Image Inpaint" model from your screenshot
+                modelId = 'stability.stable-image-inpaint-v1:0';
                 requestBody = {
-                    taskType: "INPAINTING",
-                    inpaintingParams: {
-                        image: image,
-                        mask: mask,
-                        text: prompt
-                    }
+                    prompt: prompt,
+                    image: image, // Base64
+                    mask: mask    // Base64 (white areas will be edited)
                 };
-            } else if (action === 'edit' && image) {
-                // Image-to-Image editing (Stability AI)
-                modelId = 'stability.stable-image-core-v1:1';
+            } 
+            else if (action === 'edit' && image) {
+                // Uses Stable Diffusion 3.5 for Image-to-Image
+                modelId = 'stability.sd3-5-large-v1:0';
                 requestBody = {
-                    taskType: "IMAGE_TO_IMAGE",
-                    imageToImageParams: {
-                        image: image,
-                        text: prompt
-                    }
+                    prompt: prompt,
+                    mode: "image-to-image",
+                    image: image, // Base64
+                    strength: 0.6 // How much to change the original (0.0 to 1.0)
                 };
-            } else {
-                // Text-to-Image (Stability AI)
-                modelId = 'stability.stable-image-core-v1:1'; 
+            } 
+            else {
+                // Standard Text-to-Image
+                modelId = 'stability.sd3-5-large-v1:0'; 
                 requestBody = {
-                    taskType: "TEXT_IMAGE",
-                    textToImageParams: {
-                        text: prompt
-                    },
-                    imageGenerationConfig: {
-                        width: parseInt(width) || 1024,
-                        height: parseInt(height) || 1024
-                    }
+                    prompt: prompt,
+                    mode: "text-to-image",
+                    aspect_ratio: "1:1" // You can adjust this or make it dynamic
                 };
             }
 
@@ -74,47 +66,16 @@ export default async function handler(req, res) {
             }
 
             const data = await response.json();
+            // Bedrock returns Stability images inside an array called 'images'
             return res.status(200).json({ image: data.images[0] });
         }
 
-        // --- VIDEO GENERATION (Async via Nova Reel) ---
+        // --- VIDEO GENERATION ---
         if (action === 'video') {
-            const modelId = 'amazon.nova-reel-v1:1'; 
-            const requestBody = {
-                taskType: "TEXT_VIDEO",
-                textToVideoParams: {
-                    text: prompt
-                },
-                videoGenerationConfig: {
-                    durationSeconds: 6,
-                    fps: 24,
-                    dimension: "1280x720"
-                }
-            };
-
-            const response = await fetch(`${BEDROCK_ENDPOINT}/async-invoke`, {
-                method: 'POST',
-                headers: headers,
-                body: JSON.stringify({
-                    modelId: modelId,
-                    modelInput: requestBody,
-                    outputDataConfig: {
-                        s3OutputDataConfig: {
-                            s3Uri: `s3://${process.env.S3_BUCKET_NAME}/videos/`
-                        }
-                    }
-                })
-            });
-
-            if (!response.ok) {
-                const errText = await response.text();
-                throw new Error(`Bedrock Video Error: ${errText}`);
-            }
-
-            const data = await response.json();
-            return res.status(200).json({ 
-                status: 'pending', 
-                invocationArn: data.invocationArn 
+            // Video is currently blocked because Nova Reel is dead.
+            // We will add Luma Ray 2 support later, but it requires us-west-2.
+            return res.status(400).json({ 
+                error: "Video is temporarily disabled while we switch models. Nova Reel is retired. Luma Ray 2 requires switching your AWS region to us-west-2." 
             });
         }
 
