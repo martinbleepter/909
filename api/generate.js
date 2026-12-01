@@ -2,7 +2,6 @@
 export const maxDuration = 60; 
 export const config = { runtime: 'nodejs' };
 
-// Use environment variables for region and API key
 const REGION = process.env.AWS_REGION || 'us-east-1';
 const BEDROCK_API_KEY = process.env.BEDROCK_API_KEY; 
 const BEDROCK_ENDPOINT = `https://bedrock-runtime.${REGION}.amazonaws.com`;
@@ -15,7 +14,6 @@ export default async function handler(req, res) {
     const { action, prompt, image, mask, width, height } = req.body;
 
     try {
-        // Use the Bearer token for authentication
         const headers = {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${BEDROCK_API_KEY}`
@@ -28,18 +26,20 @@ export default async function handler(req, res) {
 
             if (action === 'inpaint' && image && mask) {
                 // Inpainting with mask (Stability AI Image Services)
-                modelId = 'stability.stable-image-core-v1:0'; // Or 'stability.stable-diffusion-3-5-large-v1:0'
+                // Note: The exact model for inpainting may be a different Stability service.
+                // This uses Stable Image Core as a placeholder for the editing workflow.
+                modelId = 'stability.stable-image-core-v1:1'; 
                 requestBody = {
                     taskType: "INPAINTING",
                     inpaintingParams: {
-                        image: image, // Base64
-                        mask: mask,   // Base64
+                        image: image,
+                        mask: mask,
                         text: prompt
                     }
                 };
             } else if (action === 'edit' && image) {
                 // Image-to-Image editing (Stability AI)
-                modelId = 'stability.stable-image-core-v1:0';
+                modelId = 'stability.stable-image-core-v1:1';
                 requestBody = {
                     taskType: "IMAGE_TO_IMAGE",
                     imageToImageParams: {
@@ -49,7 +49,7 @@ export default async function handler(req, res) {
                 };
             } else {
                 // Text-to-Image (Stability AI)
-                modelId = 'stability.stable-image-core-v1:0'; 
+                modelId = 'stability.stable-image-core-v1:1'; 
                 requestBody = {
                     taskType: "TEXT_IMAGE",
                     textToImageParams: {
@@ -74,14 +74,12 @@ export default async function handler(req, res) {
             }
 
             const data = await response.json();
-            // Stability AI returns images in an array of base64 strings
             return res.status(200).json({ image: data.images[0] });
         }
 
-        // --- VIDEO GENERATION (Async via Nova Reel / Luma) ---
+        // --- VIDEO GENERATION (Async via Nova Reel) ---
         if (action === 'video') {
-            // Video generation on Bedrock uses an async invocation API
-            const modelId = 'amazon.nova-reel-v1:1'; // Requires S3 bucket configured in IAM
+            const modelId = 'amazon.nova-reel-v1:1'; 
             const requestBody = {
                 taskType: "TEXT_VIDEO",
                 textToVideoParams: {
@@ -114,7 +112,6 @@ export default async function handler(req, res) {
             }
 
             const data = await response.json();
-            // Return the invocation ARN so the frontend can poll for status
             return res.status(200).json({ 
                 status: 'pending', 
                 invocationArn: data.invocationArn 
