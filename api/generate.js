@@ -1,16 +1,9 @@
 // api/generate.js
-export const maxDuration = 60; 
+export const maxDuration = 60;
 export const config = { runtime: 'nodejs' };
 
-// Hardcode to us-west-2 for the Ultra model
-const REGION = 'us-west-2'; 
-const BEDROCK_API_KEY = process.env.BEDROCK_API_KEY; 
-const BEDROCK_ENDPOINT = `https://bedrock-runtime.${REGION}.amazonaws.com`;
-
-function cleanBase64(str) {
-    if (!str) return str;
-    return str.includes(',') ? str.split(',')[1] : str;
-}
+const NVIDIA_API_KEY = process.env.NVIDIA_API_KEY;
+const NVIDIA_ENDPOINT = 'https://ai.api.nvidia.com/v1/genai';
 
 export default async function handler(req, res) {
     if (req.method !== 'POST') {
@@ -18,53 +11,63 @@ export default async function handler(req, res) {
     }
 
     const { action, prompt, image } = req.body;
-    const cleanImage = cleanBase64(image);
+
+    if (!prompt) return res.status(400).json({ error: 'Prompt is required' });
 
     try {
         const headers = {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${BEDROCK_API_KEY}`
+            'Authorization': `Bearer ${NVIDIA_API_KEY}`,
+            'Accept': 'application/json'
         };
 
-        if (action === 'image' || action === 'edit') {
-            
-            // Exact model from your screenshot
-            const modelId = 'stability.stable-image-ultra-v1:1'; 
-            
-            // Standard HTTP payload (No CLI flags)
-            let requestBody = {
+        let url, requestBody;
+
+        if (action === 'edit' && image) {
+            // Image-to-Image Editing Endpoint
+            url = `${NVIDIA_ENDPOINT}/images/edits`;
+            requestBody = {
+                model: "black-forest-labs/flux.1-dev", // Or "black-forest-labs/flux.2-klein-4b"
                 prompt: prompt,
-                mode: "text-to-image",
-                aspect_ratio: "1:1",
-                output_format: "png" // Correct format for HTTP, not "raw-in-base64-out"
+                image: image, // NVIDIA accepts the data URI string directly
+                n: 1,
+                response_format: "b64_json"
             };
-
-            if (action === 'edit' && cleanImage) {
-                requestBody.mode = "image-to-image";
-                requestBody.image = cleanImage;
-                requestBody.strength = 0.6; 
-            }
-
-            const response = await fetch(`${BEDROCK_ENDPOINT}/model/${modelId}/invoke`, {
-                method: 'POST',
-                headers: headers,
-                body: JSON.stringify(requestBody)
-            });
-
-            if (!response.ok) {
-                const errText = await response.text();
-                console.error("AWS Error:", errText);
-                throw new Error(`Bedrock Error: ${errText}`);
-            }
-
-            const data = await response.json();
-            return res.status(200).json({ image: data.images[0] });
+        } else {
+            // Text-to-Image Generation Endpoint
+            url = `${NVIDIA_ENDPOINT}/images/generations`;
+            requestBody = {
+                model: "black-forest-labs/flux.1-dev", // Or "stabilityai/stable-diffusion-3.5-large"
+                prompt: prompt,
+                n: 1,
+                response_format: "b64_json",
+                seed: 0 // 0 means a new random image each time
+            };
         }
 
-        return res.status(400).json({ error: 'Invalid action' });
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify(requestBody)
+        });
+
+        if (!response.ok) {
+            const errText = await response.text();
+            console.error("NVIDIA NIM Error:", errText);
+            throw new Error(`NVIDIA NIM Error: ${errText}`);
+        }
+
+        const data = await response.json();
+        
+        // NVIDIA returns the image in data[0].b64_json
+        if (data.data && data.data[0] && data.data[0].b64_json) {
+            return res.status(200).json({ image: data.data[0].b64_json });
+        } else {
+            throw new Error("Unexpected response format from NVIDIA NIM");
+        }
 
     } catch (error) {
         console.error(error);
         res.status(500).json({ error: error.message });
     }
-}
+                                         }
