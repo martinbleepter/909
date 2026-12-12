@@ -3,7 +3,8 @@ export const maxDuration = 60;
 export const config = { runtime: 'nodejs' };
 
 const NVIDIA_API_KEY = process.env.NVIDIA_API_KEY;
-const NVIDIA_ENDPOINT = 'https://ai.api.nvidia.com/v1/genai';
+// Correct model-specific endpoint for Klein 4B
+const NVIDIA_URL = 'https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b';
 
 export default async function handler(req, res) {
     if (req.method !== 'POST') {
@@ -21,31 +22,19 @@ export default async function handler(req, res) {
             'Accept': 'application/json'
         };
 
-        let url, requestBody;
+        // Build the payload
+        let requestBody = {
+            prompt: prompt,
+            seed: 0,
+            steps: 4 // Klein uses 4 steps by default
+        };
 
+        // If editing, add the image (Klein accepts it directly)
         if (action === 'edit' && image) {
-            // Image-to-Image Editing Endpoint
-            url = `${NVIDIA_ENDPOINT}/images/edits`;
-            requestBody = {
-                model: "black-forest-labs/flux.1-dev", // Or "black-forest-labs/flux.2-klein-4b"
-                prompt: prompt,
-                image: image, // NVIDIA accepts the data URI string directly
-                n: 1,
-                response_format: "b64_json"
-            };
-        } else {
-            // Text-to-Image Generation Endpoint
-            url = `${NVIDIA_ENDPOINT}/images/generations`;
-            requestBody = {
-                model: "black-forest-labs/flux.1-dev", // Or "stabilityai/stable-diffusion-3.5-large"
-                prompt: prompt,
-                n: 1,
-                response_format: "b64_json",
-                seed: 0 // 0 means a new random image each time
-            };
+            requestBody.image = image; // Base64 string
         }
 
-        const response = await fetch(url, {
+        const response = await fetch(NVIDIA_URL, {
             method: 'POST',
             headers: headers,
             body: JSON.stringify(requestBody)
@@ -53,15 +42,15 @@ export default async function handler(req, res) {
 
         if (!response.ok) {
             const errText = await response.text();
-            console.error("NVIDIA NIM Error:", errText);
+            console.error("NVIDIA NIM Error Details:", errText);
             throw new Error(`NVIDIA NIM Error: ${errText}`);
         }
 
         const data = await response.json();
         
-        // NVIDIA returns the image in data[0].b64_json
-        if (data.data && data.data[0] && data.data[0].b64_json) {
-            return res.status(200).json({ image: data.data[0].b64_json });
+        // CRITICAL: NVIDIA NIM returns the image inside data.artifacts[0].base64
+        if (data.artifacts && data.artifacts[0] && data.artifacts[0].base64) {
+            return res.status(200).json({ image: data.artifacts[0].base64 });
         } else {
             throw new Error("Unexpected response format from NVIDIA NIM");
         }
@@ -70,4 +59,4 @@ export default async function handler(req, res) {
         console.error(error);
         res.status(500).json({ error: error.message });
     }
-                                         }
+}
