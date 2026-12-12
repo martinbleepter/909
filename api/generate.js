@@ -12,9 +12,7 @@ export default async function handler(req, res) {
 
     const { action, prompt, image } = req.body;
 
-    if (!prompt) {
-        return res.status(400).json({ error: 'Prompt is required' });
-    }
+    if (!prompt) return res.status(400).json({ error: 'Prompt is required' });
 
     try {
         const headers = {
@@ -23,14 +21,19 @@ export default async function handler(req, res) {
             'Accept': 'application/json'
         };
 
-        // Minimal payload to avoid "extra_forbidden" errors
+        // STRICT WHITELIST: Only send parameters that NVIDIA supports
         let requestBody = {
-            prompt: prompt
+            prompt: prompt,
+            width: 1024,
+            height: 1024,
+            steps: 50,       // Default from NVIDIA docs
+            cfg_scale: 3.5,  // Default from NVIDIA docs
+            samples: 1
         };
 
-        // Add image only if action is edit
+        // Add image only if action is edit (Note: Hosted API may only support predefined example images)
         if (action === 'edit' && image) {
-            requestBody.image = image; 
+            requestBody.image = [image]; 
         }
 
         const response = await fetch(NVIDIA_URL, {
