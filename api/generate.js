@@ -3,8 +3,7 @@ export const maxDuration = 60;
 export const config = { runtime: 'nodejs' };
 
 const NVIDIA_API_KEY = process.env.NVIDIA_API_KEY;
-// Correct model-specific endpoint for Klein 4B
-const NVIDIA_URL = 'https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b';
+const NVIDIA_URL = 'https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux-3-image-klein';
 
 export default async function handler(req, res) {
     if (req.method !== 'POST') {
@@ -13,7 +12,9 @@ export default async function handler(req, res) {
 
     const { action, prompt, image } = req.body;
 
-    if (!prompt) return res.status(400).json({ error: 'Prompt is required' });
+    if (!prompt) {
+        return res.status(400).json({ error: 'Prompt is required' });
+    }
 
     try {
         const headers = {
@@ -22,16 +23,14 @@ export default async function handler(req, res) {
             'Accept': 'application/json'
         };
 
-        // Build the payload
+        // Minimal payload to avoid "extra_forbidden" errors
         let requestBody = {
-            prompt: prompt,
-            seed: 0,
-            steps: 4 // Klein uses 4 steps by default
+            prompt: prompt
         };
 
-        // If editing, add the image (Klein accepts it directly)
+        // Add image only if action is edit
         if (action === 'edit' && image) {
-            requestBody.image = image; // Base64 string
+            requestBody.image = image; 
         }
 
         const response = await fetch(NVIDIA_URL, {
@@ -48,10 +47,11 @@ export default async function handler(req, res) {
 
         const data = await response.json();
         
-        // CRITICAL: NVIDIA NIM returns the image inside data.artifacts[0].base64
+        // Extract image from NVIDIA's response format
         if (data.artifacts && data.artifacts[0] && data.artifacts[0].base64) {
             return res.status(200).json({ image: data.artifacts[0].base64 });
         } else {
+            console.error("Unexpected response format:", data);
             throw new Error("Unexpected response format from NVIDIA NIM");
         }
 
